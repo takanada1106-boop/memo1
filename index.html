@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>メモ帳</title>
+  <meta name="description" content="メモ帳">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="theme-color" content="#ff9cc2">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="メモ帳">
+  <meta name="application-name" content="メモ帳">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <!-- 起動演出（毎回同じ） -->
+  <div id="splash" class="splash" aria-hidden="true">
+    <div class="splash-ring"></div>
+    <svg class="splash-heart" viewBox="0 0 100 92" aria-hidden="true">
+      <path d="M50 88 C20 66 4 50 4 30 C4 15 15 4 29 4 C39 4 46 9 50 17 C54 9 61 4 71 4 C85 4 96 15 96 30 C96 50 80 66 50 88 Z"/>
+    </svg>
+    <span class="sparkle s1">✦</span>
+    <span class="sparkle s2">✦</span>
+    <span class="sparkle s3">✦</span>
+    <span class="sparkle s4">✦</span>
+  </div>
+
+  <div id="app" class="app">
+    <main class="views">
+      <!-- ホーム -->
+      <section id="view-home" class="view active" aria-label="ホーム">
+        <header class="home-head">
+          <h1 class="home-title">きょうの1枚</h1>
+        </header>
+        <div class="home-center">
+          <div class="draw-ring" id="draw-ring">
+            <button id="draw-btn" class="draw-btn" type="button">
+              <span class="draw-label" id="draw-label">引く</span>
+              <span class="draw-sub" id="draw-sub"></span>
+            </button>
+          </div>
+          <p id="home-status" class="home-status"></p>
+          <p id="home-pity" class="home-pity"></p>
+          <div id="home-bonus" class="home-bonus"></div>
+        </div>
+        <div id="home-counts" class="home-counts"></div>
+      </section>
+
+      <!-- 写真を追加 -->
+      <section id="view-add" class="view" aria-label="写真を追加">
+        <h2 class="view-title">写真を追加</h2>
+        <div class="card">
+          <p class="card-label">① レア度を選ぶ</p>
+          <div class="rarity-picker" id="add-rarity" role="radiogroup" aria-label="レア度">
+            <button type="button" class="rp r-N" data-rarity="N" role="radio">N</button>
+            <button type="button" class="rp r-R" data-rarity="R" role="radio">R</button>
+            <button type="button" class="rp r-SR" data-rarity="SR" role="radio">SR</button>
+          </div>
+          <p class="card-label">② 画質</p>
+          <div class="seg" id="add-quality" role="radiogroup" aria-label="画質">
+            <button type="button" class="seg-btn" data-quality="original" role="radio">元の画質</button>
+            <button type="button" class="seg-btn" data-quality="small" role="radio">軽く保存</button>
+          </div>
+          <p class="note" id="add-quality-note"></p>
+          <p class="card-label">③ 写真を選ぶ（まとめて選べます）</p>
+          <label class="btn btn-primary btn-block" id="add-pick" for="file-input">
+            <span id="add-pick-label">N で写真を選ぶ</span>
+          </label>
+          <input id="file-input" class="visually-hidden" type="file" multiple accept="image/*">
+          <p class="note">写真はこの端末の中だけに保存します。</p>
+        </div>
+        <div class="card" id="add-progress" hidden>
+          <p class="card-label" id="add-progress-text">取り込み中…</p>
+          <div class="progress"><div class="progress-bar" id="add-progress-bar"></div></div>
+        </div>
+        <div class="card result" id="add-result" hidden></div>
+      </section>
+
+      <!-- 管理 -->
+      <section id="view-manage" class="view" aria-label="写真の管理">
+        <h2 class="view-title">写真の管理</h2>
+        <div class="filters" id="manage-filters">
+          <button type="button" class="chip active" data-filter="all">すべて</button>
+          <button type="button" class="chip" data-filter="N">N</button>
+          <button type="button" class="chip" data-filter="R">R</button>
+          <button type="button" class="chip" data-filter="SR">SR</button>
+          <button type="button" class="chip" data-filter="candidate">昇格候補</button>
+        </div>
+        <p class="note manage-note">写真はぼかして表示しています。タップすると詳しく見られます。</p>
+        <div class="grid" id="manage-grid"></div>
+        <p class="empty" id="manage-empty" hidden></p>
+      </section>
+
+      <!-- 設定 -->
+      <section id="view-settings" class="view" aria-label="設定">
+        <h2 class="view-title">設定</h2>
+        <form id="settings-form" class="card" autocomplete="off">
+          <p class="card-label">排出率</p>
+          <div class="num-list">
+            <label class="num"><span class="tag r-N">N</span><input type="number" inputmode="decimal" min="0" max="100" step="1" name="rate-N"><span class="unit">%</span></label>
+            <label class="num"><span class="tag r-R">R</span><input type="number" inputmode="decimal" min="0" max="100" step="1" name="rate-R"><span class="unit">%</span></label>
+            <label class="num"><span class="tag r-SR">SR</span><input type="number" inputmode="decimal" min="0" max="100" step="1" name="rate-SR"><span class="unit">%</span></label>
+          </div>
+          <p class="note" id="rate-total"></p>
+
+          <p class="card-label">天井</p>
+          <label class="num"><span class="label-text">SRが出ないまま</span><input type="number" inputmode="numeric" min="1" max="999" step="1" name="pity"><span class="unit">回で次はSR確定</span></label>
+
+          <p class="card-label">休眠（表示したあと出なくなる日数）</p>
+          <div class="num-list">
+            <label class="num"><span class="tag r-N">N</span><input type="number" inputmode="numeric" min="0" max="365" step="1" name="dormant-N"><span class="unit">日</span></label>
+            <label class="num"><span class="tag r-R">R</span><input type="number" inputmode="numeric" min="0" max="365" step="1" name="dormant-R"><span class="unit">日</span></label>
+            <label class="num"><span class="tag r-SR">SR</span><input type="number" inputmode="numeric" min="0" max="365" step="1" name="dormant-SR"><span class="unit">日</span></label>
+          </div>
+          <p class="note">そのレア度が全部休眠中なら1つ下のレア度から出ます。SR確定のときは、休眠中でも休眠明けが一番近いSRが出ます。</p>
+
+          <p class="card-label">クールダウン</p>
+          <label class="num"><span class="label-text">次に引けるまで</span><input type="number" inputmode="decimal" min="0" max="720" step="0.5" name="cooldown"><span class="unit">時間</span></label>
+
+          <p class="card-label">溜めボーナス</p>
+          <div class="num-list">
+            <label class="num"><span class="label-text">引き直し+1</span><input type="number" inputmode="decimal" min="0" max="1440" step="1" name="bonus-reroll"><span class="unit">時間</span></label>
+            <label class="num"><span class="label-text">SR確定</span><input type="number" inputmode="decimal" min="0" max="1440" step="1" name="bonus-top"><span class="unit">時間</span></label>
+          </div>
+          <p class="note">前回ガチャを終えてから、この時間待つともらえます（0で無効）。両方の時間を過ぎていれば両方もらえます。</p>
+
+          <p class="card-label">逆転演出</p>
+          <label class="num"><span class="label-text">R・SRのとき</span><input type="number" inputmode="numeric" min="0" max="100" step="1" name="fakeout"><span class="unit">%</span></label>
+          <p class="note">青で終わりそうに見せて、金や虹に化ける演出が出る割合です。</p>
+
+          <button type="submit" class="btn btn-primary btn-block">設定を保存</button>
+          <button type="button" class="btn btn-ghost btn-block" id="settings-reset">はじめの設定に戻す</button>
+        </form>
+
+        <div class="card">
+          <p class="card-label">バックアップ</p>
+          <p class="note">写真とデータを1つのファイル（zip）にまとめます。機種変更や、もしもの時のために時々作っておくと安心です。</p>
+          <button type="button" class="btn btn-primary btn-block" id="backup-make">バックアップを作る</button>
+          <div id="backup-progress" hidden>
+            <p class="note" id="backup-progress-text"></p>
+            <div class="progress"><div class="progress-bar" id="backup-progress-bar"></div></div>
+          </div>
+          <div id="backup-ready" hidden>
+            <p class="note" id="backup-ready-text"></p>
+            <button type="button" class="btn btn-primary btn-block" id="backup-share">共有メニューから保存</button>
+            <a class="btn btn-ghost btn-block" id="backup-download" href="#" download>ファイルとしてダウンロード</a>
+          </div>
+          <label class="btn btn-ghost btn-block" for="restore-input">バックアップから復元</label>
+          <input id="restore-input" class="visually-hidden" type="file" accept=".zip,application/zip,application/x-zip-compressed">
+        </div>
+
+        <div class="card">
+          <p class="card-label">保存場所</p>
+          <p class="note" id="storage-info">確認中…</p>
+          <button type="button" class="btn btn-ghost btn-block" id="storage-persist">消されにくくする設定をもう一度お願いする</button>
+        </div>
+        <p class="version">メモ帳 v<span id="app-version"></span></p>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="メニュー">
+      <button type="button" class="tab active" data-view="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z"/></svg>
+        <span>ホーム</span>
+      </button>
+      <button type="button" class="tab" data-view="add">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>追加</span>
+      </button>
+      <button type="button" class="tab" data-view="manage">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+        <span>管理</span>
+      </button>
+      <button type="button" class="tab" data-view="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg>
+        <span>設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ガチャ表示（全画面・黒背景） -->
+  <div id="viewer" class="viewer" hidden>
+    <div class="omen" id="omen">
+      <div class="omen-rays"></div>
+      <div class="omen-core"><div class="omen-orb"></div></div>
+      <div class="omen-particles" id="omen-particles"></div>
+    </div>
+    <img id="viewer-img" class="viewer-img" alt="" draggable="false">
+    <div class="flash" id="flash"></div>
+    <div class="viewer-ui" id="viewer-ui">
+      <div class="viewer-top">
+        <button type="button" class="vclose" id="viewer-close" aria-label="とじる">×</button>
+        <span class="rbadge" id="viewer-rarity"></span>
+        <span class="cbadge" id="viewer-cand" hidden>昇格候補</span>
+        <span class="viewer-count" id="viewer-count"></span>
+      </div>
+      <div class="viewer-bottom">
+        <button type="button" class="vbtn vbtn-ghost" id="btn-reroll">引き直し<small id="reroll-left"></small></button>
+        <button type="button" class="vbtn vbtn-primary" id="btn-keep">これにする</button>
+      </div>
+    </div>
+    <div class="rating" id="rating" hidden>
+      <p class="rating-q">どうだった？</p>
+      <div class="stars" id="stars">
+        <button type="button" class="star" data-stars="1" aria-label="★1">★</button>
+        <button type="button" class="star" data-stars="2" aria-label="★2">★</button>
+        <button type="button" class="star" data-stars="3" aria-label="★3">★</button>
+      </div>
+      <p class="rating-hint">タップで評価</p>
+    </div>
+  </div>
+
+  <!-- 写真の詳細（管理画面から） -->
+  <div id="detail" class="detail" hidden>
+    <div class="detail-head">
+      <button type="button" class="btn btn-ghost btn-small" id="detail-close">← もどる</button>
+    </div>
+    <div class="detail-photo" id="detail-photo">
+      <img id="detail-img" alt="" draggable="false">
+      <span class="detail-hint" id="detail-hint">タップで表示</span>
+    </div>
+    <div class="detail-body">
+      <div class="detail-badges">
+        <span class="rbadge" id="detail-rarity"></span>
+        <span class="cbadge" id="detail-cand" hidden>昇格候補</span>
+        <span class="nbadge" id="detail-new" hidden>新着</span>
+      </div>
+      <dl class="detail-info" id="detail-info"></dl>
+      <p class="card-label">レア度を変える</p>
+      <div class="rarity-picker" id="detail-rarity-picker">
+        <button type="button" class="rp r-N" data-rarity="N">N</button>
+        <button type="button" class="rp r-R" data-rarity="R">R</button>
+        <button type="button" class="rp r-SR" data-rarity="SR">SR</button>
+      </div>
+      <button type="button" class="btn btn-ghost btn-block" id="detail-uncand" hidden>昇格候補マークを外す</button>
+      <button type="button" class="btn btn-danger btn-block" id="detail-delete">この写真を削除</button>
+    </div>
+  </div>
+
+  <!-- ダイアログ・お知らせ -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h3 id="modal-title"></h3>
+      <p id="modal-msg"></p>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
